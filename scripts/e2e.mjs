@@ -34,7 +34,17 @@ async function step(name, run) {
 
 const expect = (ok, what) => { if (!ok) throw new Error(what); };
 
+const http = scheme === 'wss' ? 'https' : 'http';
+const get = (path) => fetch(`${http}://${BASE}${path}`);
+
 try {
+  await step('the page and API are served', async () => {
+    expect((await (await get('/')).text()).includes('app.js'), 'no client page');
+    const list = await (await get('/api/worlds')).json();
+    expect(list.length === 16 && list.every((w) => w.id && w.name), 'bad world list');
+    expect((await (await get('/api/health')).json()).status === 'ok', 'unhealthy');
+  });
+
   const host = await connect();
   let guest = await connect();
   let guestId;

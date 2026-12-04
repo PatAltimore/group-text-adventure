@@ -12,6 +12,16 @@ export class GameRoom extends BaseGameRoom {
 
 const GAME_ID = /^[A-Za-z0-9_-]{1,32}$/;
 
+const worldList = Object.entries(worlds)
+  .map(([id, world]) => ({
+    id,
+    name: world.name || id,
+    description: world.description || '',
+    synopsis: world.synopsis || '',
+    displayOrder: world.displayOrder,
+  }))
+  .sort((a, b) => (a.displayOrder ?? Infinity) - (b.displayOrder ?? Infinity));
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -25,6 +35,13 @@ export default {
       return env.GAME_ROOM.get(env.GAME_ROOM.idFromName(gameId)).fetch(request);
     }
 
+    if (url.pathname === '/api/worlds') return Response.json(worldList);
+
+    if (url.pathname === '/api/health') {
+      return Response.json({ status: 'ok', worlds: worldList.length, time: new Date().toISOString() });
+    }
+
+    // Everything else that is not a static file in client/
     return new Response('Not found', { status: 404 });
   },
 };
