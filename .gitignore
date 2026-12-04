@@ -21,3 +21,7 @@ api/world/
 .squad/sessions/
 # Squad: SubSquad activation file (local to this machine)
 .squad-workstream
+
+# Cloudflare
+.wrangler/
+worker/worlds.generated.js

@@ -1,0 +1,30 @@
+// Cloudflare Worker entry point.
+
+import { GameRoom as BaseGameRoom } from './game-room.js';
+import { worlds } from './worlds.generated.js';
+
+export class GameRoom extends BaseGameRoom {
+  loadWorldJson(worldId) {
+    if (!Object.hasOwn(worlds, worldId)) throw new Error(`Unknown world "${worldId}"`);
+    return worlds[worldId];
+  }
+}
+
+const GAME_ID = /^[A-Za-z0-9_-]{1,32}$/;
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/api/ws') {
+      if (request.headers.get('Upgrade') !== 'websocket') {
+        return new Response('Expected a WebSocket upgrade', { status: 426 });
+      }
+      const gameId = url.searchParams.get('gameId') || '';
+      if (!GAME_ID.test(gameId)) return new Response('Missing or invalid gameId', { status: 400 });
+      return env.GAME_ROOM.get(env.GAME_ROOM.idFromName(gameId)).fetch(request);
+    }
+
+    return new Response('Not found', { status: 404 });
+  },
+};
