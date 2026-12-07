@@ -171,12 +171,25 @@
     reader.readAsText(file);
   }
 
-  async function loadPreset(url) {
+  // Fill the preset list with the worlds the server bundles.
+  async function loadPresetList() {
     try {
-      const resp = await fetch(url);
+      const resp = await fetch('/api/worlds');
+      if (!resp.ok) throw new Error(resp.statusText);
+      for (const { id, name } of await resp.json()) {
+        dom.loadPreset.add(new Option(name, id));
+      }
+    } catch (e) {
+      toast('Could not load the preset list: ' + e.message, 'error');
+    }
+  }
+
+  async function loadPreset(id) {
+    try {
+      const resp = await fetch(`/api/worlds/${encodeURIComponent(id)}`);
       if (!resp.ok) throw new Error(resp.statusText);
       const obj = await resp.json();
-      const name = url.split('/').pop();
+      const name = `${id}.json`;
       loadWorldFromObject(obj, name);
       toast(`Loaded ${name}`, 'success');
     } catch (e) {
@@ -1034,6 +1047,7 @@
   // ── Init ───────────────────────────────────────────────────────────────────
   function init() {
     initTabs();
+    loadPresetList();
     initMapInteractions();
     bindEvents();
     // Start with a blank world

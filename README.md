@@ -1,19 +1,19 @@
 # 🏰 Group Text Adventure
 
-**A real-time multiplayer text adventure game built on Azure.**
+**A real-time multiplayer text adventure game built on Cloudflare.**
 
 Gather 1–20 players, explore a shared world, solve puzzles, and collaborate to find the ultimate treasure. Using voice commands (or text), navigate dungeons, manage inventory, and communicate with teammates in real time via WebSocket.
 
-🎮 **[Play the Live Demo](https://textgtagame.z5.web.core.windows.net)** — Try it now!
+🎮 **[Play the Live Demo](https://group-text-adventure.pataltimore.workers.dev)** — Try it now!
 
 ---
 
 ## Features
 
 - **1–20 Multiplayer** — Host and join games via URL or QR code; use Web Share API or clipboard to invite
-- **Multiple Worlds** — Choose from 15 pre-built adventures spanning fantasy, sci-fi, horror, mystery, and more — or create your own
+- **Multiple Worlds** — Choose from 16 pre-built adventures spanning fantasy, sci-fi, horror, mystery, and more — or create your own
 - **Customizable Lobby Settings** — Host can adjust Respawn Timer (15–60s), Hazard Hints (Show/Hide), Say Scope (Room Only/Global), and Puzzle Hints (Enabled/Disabled)
-- **Real-Time Sync** — All actions broadcast instantly via Web PubSub
+- **Real-Time Sync** — All actions broadcast instantly over WebSockets
 - **Hazard & Health System** — Players have 3 hearts. Hazardous items and rooms deal deterministic damage unless you carry the right protective item; some hazards are instantly lethal. Healing items restore health. Hazard hints can be shown or hidden via lobby settings; defeated players respawn after timer expires
 - **Ghost System** — Dead or disconnected players become ghosts; items drop to room floor immediately; others can pick them up with the "get" command
 - **Auto-Reconnection** — Refresh your browser and rejoin seamlessly with your progress
@@ -29,7 +29,7 @@ Gather 1–20 players, explore a shared world, solve puzzles, and collaborate to
 - **Share Link & QR Code** — Share button copies the join URL instantly. QR Code button displays a scannable QR code for easy mobile joining. QR code always visible on host screen.
 - **Host New Game Button** — Easily start a fresh game from the game header without navigating away.
 - **Improved Help Command** — Help text now features clear sections and enhanced readability for easier command discovery.
-- **World Editor** — Create and edit custom worlds visually with the built-in editor. Visit `<game-url>/editor.html` (for example, https://textgtagame.z5.web.core.windows.net/editor.html) to design your own worlds interactively.
+- **World Editor** — Create and edit custom worlds visually with the built-in editor. Visit `<game-url>/editor.html` (for example, https://group-text-adventure.pataltimore.workers.dev/editor.html) to design your own worlds interactively.
 
 ---
 
@@ -78,48 +78,41 @@ All item commands support **partial/fuzzy name matching**, so you don't need to 
 
 ## Architecture
 
-The game runs on Azure serverless infrastructure:
+One Cloudflare Worker serves the whole game:
 
 ```
 ┌──────────────────┐
 │   Web Browser    │
 │  (Vanilla JS)    │
 └────────┬─────────┘
-         │ WebSocket
+         │ HTTPS + WebSocket
          ▼
-┌──────────────────────────┐       ┌─────────────────┐
-│   Azure Web PubSub       │─────> │  Azure Functions│
-│   (Real-time messaging)  │       │  (Game logic)   │
-└──────────────────────────┘       └────────┬────────┘
-                                            │
-                                            ▼
-                                  ┌─────────────────┐
-                                  │  Azure Table    │
-                                  │  Storage        │
-                                  │  (Game state)   │
-                                  └─────────────────┘
+┌──────────────────────────┐       ┌──────────────────────────┐
+│   Cloudflare Worker      │─────> │  Durable Object per game │
+│   (static files, API)    │       │  (game logic and state)  │
+└──────────────────────────┘       └──────────────────────────┘
 ```
 
 **Data Flow:**
 
-1. Player opens static website (hosted on Azure Storage)
-2. Client calls `/api/negotiate` to get a Web PubSub connection token
-3. Client connects to Web PubSub via WebSocket
-4. Commands flow through Web PubSub → Azure Functions (game engine) → Table Storage
-5. Game state is broadcast back to all connected players in real time
+1. The player opens the site; the Worker serves the files in `client/`
+2. The client opens a WebSocket to `/api/ws?gameId=…`
+3. The Worker routes the socket to the Durable Object for that game ID
+4. The Durable Object runs each command, saves the game and broadcasts the results
+5. A game with no connections is deleted after 30 days without activity
 
-**Key API Endpoints:**
+**Endpoints:**
 
-- `/api/negotiate` — Web PubSub connection setup
-- `/api/gameHub` — Core game logic handler
+- `/api/ws` — Game WebSocket
 - `/api/worlds` — List available world definitions
+- `/api/worlds/<id>` — A full world definition (used by the world editor presets)
 - `/api/health` — Service health check
 
 ---
 
 ## The Worlds
 
-Choose from fifteen pre-built adventures, each with unique themes, puzzles, and challenges:
+Choose from sixteen pre-built adventures, each with unique themes, puzzles, and challenges:
 
 ### 🏰 The Forgotten Castle
 - **Theme:** Medieval fantasy castle exploration
@@ -196,6 +189,11 @@ Choose from fifteen pre-built adventures, each with unique themes, puzzles, and 
 - **Highlights:** Numbered door puzzles, digital root mechanics, rising water, escape under pressure
 - **File:** `nonary-game.json`
 
+### ⏳ The Microsoft Time Trap
+- **Theme:** Escape a time loop through the eras of Microsoft history
+- **Highlights:** Era artifacts, temporal anomaly, retro tech
+- **File:** `microsoft-escape-room.json`
+
 ### World Format
 
 Worlds are defined as JSON files in `world/` with the following structure:
@@ -257,7 +255,7 @@ Worlds are defined as JSON files in `world/` with the following structure:
 
 **Hazards and health.** Every player has 3 hearts. A hazard item (`hazardItem: true`) is resolved when someone takes it: if they carry any item listed in `counteredBy` (an item id or a list), they pick it up safely; otherwise they take `damage` hearts and the item stays put. A hazard item with no `damage` is instantly lethal. Room hazards with a `damage` field work the same way each time a player enters the room (hazards without `damage` are just flavor text). Reaching 0 hearts kills the player. Items with `heal` restore that many hearts when used and are consumed. Everything is deterministic — no dice.
 
-**You can create new worlds** by editing the JSON structure — no code changes needed. Place your world file in `world/` and deploy.
+**You can create new worlds** by editing the JSON structure — no code changes needed. Place your world file in `world/` and deploy; the build bundles every world into the Worker.
 
 ---
 
@@ -265,101 +263,54 @@ Worlds are defined as JSON files in `world/` with the following structure:
 
 ### Prerequisites
 
-- **Node.js** 18+
-- **Azure Functions Core Tools** (for running the API locally)
+- **Node.js** 22+
 
-### Running Tests
+### Run the Game
+
+```bash
+npm install
+npm run dev
+```
+
+Then open `http://localhost:8787`. This runs the Worker, Durable Objects and client locally. No Cloudflare account is needed.
+
+### Tests
 
 ```bash
 npm test
 ```
 
-Tests use Jest with ESM support. Currently **567 tests passing** across 8 test suites. Test files are in `tests/`.
-
-### Client
-
-The client is vanilla **HTML, CSS, and JavaScript** with no build step. Just open `client/index.html` in a browser or serve it locally:
+Jest unit tests are in `tests/`. With `npm run dev` running, a two-player smoke test checks the server over real WebSockets:
 
 ```bash
-cd client
-python -m http.server 8000
-# or: npx http-server
+npm run e2e
 ```
 
-Then navigate to `http://localhost:8000`.
-
-### API (Azure Functions)
-
-To run the game engine locally:
-
-```bash
-cd api
-npm install
-func start
-```
-
-The API will start on `http://localhost:7071`. The client defaults to this URL when no `config.json` is found.
+To run it against a deployed site, set `BASE` to the host name.
 
 ---
 
-## Deploy to Azure
+## Deploy to Cloudflare
 
-### Quick Deploy
+The game runs on the Cloudflare Workers free plan. Over the free daily limits, requests fail until the limits reset.
 
-**Windows (PowerShell):**
-```powershell
-pwsh -NoProfile -File .\deploy\deploy.ps1 -AppName mygame -Location westus2
-```
-
-**Linux/macOS (Bash):**
-```bash
-chmod +x deploy/deploy.sh
-./deploy/deploy.sh --app-name mygame --location westus2
-```
-
-### Parameters
-
-| Parameter | Required | Default | Description |
-|-----------|----------|---------|-------------|
-| `AppName` / `--app-name` | Yes | — | Base name for resources (3-12 alphanumeric, starts with letter) |
-| `Location` / `--location` | No | `westus2` | Azure region |
-| `ResourceGroup` / `--resource-group` | No | `rg-text-adventure` | Resource group name |
-
-### What Gets Created
-
-| Resource | Name | Purpose | Cost |
-|----------|------|---------|------|
-| **Storage Account** | `{AppName}game` | Table Storage + Static Website | ~$0.01/month |
-| **Azure Web PubSub** | `{AppName}-wps` | Real-time messaging (Free tier: 20 connections, 20K msgs/day) | Free |
-| **Azure Function App** | `{AppName}-func` | Game engine (Consumption: 1M executions/month free) | Free |
-
-**Estimated total: ~$0/month** for a prototype with light traffic.
-
-### After Deployment
-
-The script outputs three URLs:
-
-- **Game URL** — Share this with players (the static website)
-- **Function App URL** — Backend (players don't need this)
-- **Web PubSub URL** — WebSocket endpoint (auto-handled by client)
-
-### Tear Down
-
-Delete all resources:
+### Manual Deploy
 
 ```bash
-az group delete --name rg-text-adventure --yes
+npx wrangler login
+npm run deploy
 ```
 
-### Re-deploy
+Wrangler prints the game URL. The Worker name and settings are in `wrangler.jsonc`.
 
-The deployment scripts are **idempotent**. Run them again to update code without recreating resources:
+### Automatic Deploy
 
-```powershell
-.\deploy\deploy.ps1 -AppName mygame
-```
+[`.github/workflows/cloudflare.yml`](.github/workflows/cloudflare.yml) tests pull requests to `main`, and tests and deploys pushes to `main`. It needs two repository secrets:
 
-For detailed troubleshooting, see **[deploy/README.md](deploy/README.md)**.
+- `CLOUDFLARE_API_TOKEN` — an API token that can edit Workers
+- `CLOUDFLARE_ACCOUNT_ID` — shown by `npx wrangler whoami`
+
+If you deploy your own copy, change the `BASE` host name in the workflow.
 
 ---
 
@@ -367,48 +318,22 @@ For detailed troubleshooting, see **[deploy/README.md](deploy/README.md)**.
 
 ```
 group-text-adventure/
-├── client/                     # Frontend (vanilla HTML/CSS/JS)
-│   ├── index.html              # Game UI (landing, lobby, game screen)
-│   ├── app.js                  # Client logic, WebSocket handling
-│   └── style.css               # Styling
-├── api/                        # Azure Functions backend
-│   ├── src/
-│   │   ├── game-engine.js      # Core game logic (pure functions)
-│   │   ├── command-parser.js   # Command parsing
-│   │   └── functions/          # Azure Function handlers
-│   │       ├── gameHub.js      # Main game logic handler
-│   │       ├── negotiate.js    # Web PubSub connection setup
-│   │       ├── health.js       # Health check endpoint
-│   │       └── worlds.js       # World list API
-│   └── package.json            # API dependencies
-├── world/                      # Game world definitions (15 worlds)
-│   ├── default-world.json      # "The Forgotten Castle"
-│   ├── escape-room.json        # "The Clockmaker's Mansion"
-│   ├── space-adventure.json    # "The Derelict Station"
-│   ├── jungle-adventure.json   # "The Temple of the Jaguar God"
-│   ├── egyptian-pyramid.json   # "The Lost Pyramid"
-│   ├── mars-adventure.json     # "Mars: The Buried City"
-│   ├── pirate-treasure.json    # "Dead Man's Fortune"
-│   ├── true-crime.json         # "Shadows Over Blackwater"
-│   ├── mystery-house.json      # "The Mystery House"
-│   ├── paranormal-mysteries.json # "Paranormal Mysteries"
-│   ├── myst-island.json        # "The Forgotten Mechanica"
-│   ├── alcatraz-ghosts.json    # "Alcatraz: The Zozo Investigation"
-│   ├── hollow-moon.json        # "Hollow Moon"
-│   ├── tron-grid.json          # "The Grid"
-│   └── nonary-game.json        # "HMHS Britannic"
-├── tests/                      # Test suite (Jest)
-├── deploy/                     # Azure deployment scripts
-│   ├── deploy.ps1              # PowerShell deployment (Windows)
-│   ├── deploy.sh               # Bash deployment (Linux/macOS)
-│   └── README.md               # Detailed deployment guide
-├── infra/                      # Azure infrastructure as code
-├── .github/                    # GitHub workflows
-├── .squad/                     # AI team configuration
-├── azure.yaml                  # Azure Developer CLI config
-├── package.json                # Root scripts
-├── LICENSE                     # MIT License
-└── README.md                   # This file
+├── client/                 # Frontend (vanilla HTML/CSS/JS), including the world editor
+├── worker/                 # Cloudflare Worker backend
+│   ├── index.js            # Routes: WebSocket, world list, health
+│   ├── game-room.js        # Durable Object: sockets, storage, cleanup
+│   ├── room.js             # Game session logic
+│   ├── game-engine.js      # Core game logic (pure functions)
+│   └── command-parser.js   # Command parsing
+├── world/                  # World definitions (16 worlds) and validator
+├── scripts/                # World bundling and smoke test
+├── tests/                  # Test suite (Jest)
+├── .github/                # GitHub workflows
+├── .squad/                 # AI team configuration
+├── wrangler.jsonc          # Cloudflare configuration
+├── package.json            # Scripts and dev dependencies
+├── LICENSE                 # MIT License
+└── README.md               # This file
 ```
 
 ---
@@ -416,10 +341,10 @@ group-text-adventure/
 ## Tech Stack
 
 - **Frontend:** Vanilla JavaScript, HTML5, CSS3 (no frameworks)
-- **Backend:** Azure Functions (Node.js 18+)
-- **Real-Time:** Azure Web PubSub (WebSocket)
-- **Persistence:** Azure Table Storage
-- **Hosting:** Azure Static Website (Storage Account)
+- **Backend:** Cloudflare Workers
+- **Real-Time:** WebSockets with Durable Object hibernation
+- **Persistence:** SQLite-backed Durable Object storage
+- **Hosting:** Workers Static Assets
 - **Testing:** Jest (ESM-compatible)
 - **Game Logic:** Pure, side-effect-free functions for easy testing and portability
 
@@ -437,4 +362,4 @@ Found a bug or have a feature idea? Open an issue or submit a pull request!
 
 ---
 
-**Ready to play?** Start with `npm test` to verify everything works, then host your first game with the deployment scripts. 🏰
+**Ready to play?** Start with `npm test` to verify everything works, then `npm run dev` to host your first game. 🏰

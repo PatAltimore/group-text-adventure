@@ -1,0 +1,13 @@
+{
+  "name": "group-text-adventure",
+  "main": "worker/index.js",
+  "compatibility_date": "2025-09-01",
+  "build": { "command": "node scripts/build-worlds.mjs", "watch_dir": "world" },
+  // The client is served from the same Worker, so there is no CORS to manage
+  "assets": { "directory": "./client" },
+  "durable_objects": {
+    "bindings": [{ "name": "GAME_ROOM", "class_name": "GameRoom" }]
+  },
+  // The free plan only supports SQLite-backed Durable Objects
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
+}

@@ -3,10 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --verbose"
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --verbose",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "e2e": "node scripts/e2e.mjs"
   },
   "devDependencies": {
+    "@jest/globals": "^29.7.0",
     "jest": "^29.7.0",
-    "@jest/globals": "^29.7.0"
+    "wrangler": "^4.171.0"
+  },
+  "jest": {
+    "moduleNameMapper": {
+      "^cloudflare:workers$": "<rootDir>/tests/stubs/cloudflare-workers.js"
+    }
   }
 }

@@ -1,5 +1,5 @@
 // command-parser.js — Parses player text commands into structured actions.
-// Pure module, no Azure dependencies.
+// Pure module, no platform dependencies.
 
 const DIRECTION_ALIASES = {
   n: 'north', north: 'north',

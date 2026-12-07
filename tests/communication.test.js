@@ -1,11 +1,11 @@
 import { describe, test, expect } from '@jest/globals';
-import { parseCommand } from '../api/src/command-parser.js';
+import { parseCommand } from '../worker/command-parser.js';
 import {
   loadWorld,
   createGameSession,
   addPlayer,
   processCommand,
-} from '../api/src/game-engine.js';
+} from '../worker/game-engine.js';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);

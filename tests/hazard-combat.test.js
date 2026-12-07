@@ -9,7 +9,7 @@ import {
   disconnectPlayer,
   reconnectPlayer,
   respawnPlayer,
-} from '../api/src/game-engine.js';
+} from '../worker/game-engine.js';
 import { validateWorld } from '../world/validate-world.js';
 
 function makeWorld() {

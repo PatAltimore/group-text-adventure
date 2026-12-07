@@ -3,24 +3,6 @@
 (function () {
   'use strict';
 
-  // --- Config ---
-  let apiBaseUrl = '';
-
-  async function loadConfig() {
-    try {
-      const res = await fetch('config.json');
-      if (res.ok) {
-        const config = await res.json();
-        apiBaseUrl = (config.apiBaseUrl || '').replace(/\/+$/, '');
-        console.log('[Config] Loaded config.json, API base URL:', apiBaseUrl || '(relative)');
-      } else {
-        console.log('[Config] config.json not found (status:', res.status, '), using relative paths');
-      }
-    } catch (err) {
-      console.log('[Config] config.json fetch failed:', err.message, '— using relative paths (local development)');
-    }
-  }
-
   // --- State ---
   const state = {
     playerName: '',
@@ -222,7 +204,7 @@
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 30000);
-      const res = await fetch(`${apiBaseUrl}/api/worlds`, { signal: controller.signal });
+      const res = await fetch('/api/worlds', { signal: controller.signal });
       clearTimeout(timeout);
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -337,13 +319,8 @@
         state.ws = null;
       }
 
-      const negotiateUrl = `${apiBaseUrl}/api/negotiate?gameId=${encodeURIComponent(gameId)}`;
-      const res = await fetch(negotiateUrl);
-      if (!res.ok) throw new Error(`Negotiate failed: ${res.status} when calling ${negotiateUrl}`);
-      const data = await res.json();
-      const wsUrl = data.url;
-
-      const ws = new WebSocket(wsUrl, 'json.webpubsub.azure.v1');
+      const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+      const ws = new WebSocket(`${scheme}://${location.host}/api/ws?gameId=${encodeURIComponent(gameId)}`);
       state.ws = ws;
       state.intentionalDisconnect = false;
 
@@ -368,6 +345,8 @@
       });
 
       ws.addEventListener('close', () => {
+        // A socket we already replaced or dropped must not trigger a reconnect
+        if (state.ws !== ws) return;
         state.connected = false;
         if (!state.intentionalDisconnect) {
           attemptReconnect();
@@ -401,7 +380,7 @@
         if (state.playerId) state.pendingRejoin = true;
         await connectWebSocket(state.gameId);
       } catch {
-        // Negotiate failed (no WebSocket created) — continue retry chain
+        // No WebSocket was created — continue the retry chain
         attemptReconnect();
       }
     }, delay);
@@ -419,15 +398,7 @@
 
   function sendMessage(payload) {
     if (!state.ws || state.ws.readyState !== WebSocket.OPEN) return;
-    // Web PubSub json.webpubsub.azure.v1 subprotocol — send as user event so
-    // the server's gameHubMessage handler receives it (not sendToGroup, which
-    // bypasses the server entirely).
-    state.ws.send(JSON.stringify({
-      type: 'event',
-      event: 'message',
-      dataType: 'json',
-      data: payload,
-    }));
+    state.ws.send(JSON.stringify(payload));
   }
 
   function sendCommand(text) {
@@ -446,23 +417,16 @@
   }
 
   // --- Incoming Messages ---
-  // Debounce duplicate look messages (e.g. from Web PubSub retry/echo)
+  // Debounce duplicate look messages
   let _lastLookTime = 0;
   let _lastLookRoom = '';
 
   function handleServerMessage(event) {
-    let raw;
+    let msg;
     try {
-      raw = JSON.parse(event.data);
+      msg = JSON.parse(event.data);
     } catch {
       return;
-    }
-
-    // Web PubSub wraps data in an envelope — unwrap it.
-    // Defensive: if data is a string (e.g. server double-serialized), parse it.
-    let msg = raw.data || raw;
-    if (typeof msg === 'string') {
-      try { msg = JSON.parse(msg); } catch { return; }
     }
 
     switch (msg.type) {
@@ -1343,8 +1307,6 @@
 
   // --- Init ---
   async function init() {
-    await loadConfig();
-
     // Reconnect banner tap handler
     const banner = document.getElementById('reconnect-banner');
     if (banner) {
