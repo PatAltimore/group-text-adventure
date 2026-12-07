@@ -16,8 +16,8 @@ import {
   respawnPlayer,
   getGoalAsciiArt,
   getVictoryAsciiArt,
-} from '../api/src/game-engine.js';
-import * as GameEngine from '../api/src/game-engine.js';
+} from '../worker/game-engine.js';
+import * as GameEngine from '../worker/game-engine.js';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
@@ -1395,12 +1395,12 @@ describe('Ghost Persistence', () => {
   // ── 3. Ghosts never expire ──
 
   test('getExpiredGhosts is no longer exported from game-engine', async () => {
-    const mod = await import('../api/src/game-engine.js');
+    const mod = await import('../worker/game-engine.js');
     expect(mod.getExpiredGhosts).toBeUndefined();
   });
 
   test('finalizeGhost is no longer exported from game-engine', async () => {
-    const mod = await import('../api/src/game-engine.js');
+    const mod = await import('../worker/game-engine.js');
     expect(mod.finalizeGhost).toBeUndefined();
   });
 

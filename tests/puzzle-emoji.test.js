@@ -5,7 +5,7 @@ import {
   addPlayer,
   processCommand,
   getPlayerView,
-} from '../api/src/game-engine.js';
+} from '../worker/game-engine.js';
 
 // ════════════════════════════════════════════════════════════════════════
 // Puzzle Emoji Feature Tests

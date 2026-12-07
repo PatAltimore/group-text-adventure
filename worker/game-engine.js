@@ -1,8 +1,8 @@
-// game-engine.js — Core game logic. Pure module with NO Azure dependencies.
+// game-engine.js — Core game logic. Pure module with no platform dependencies.
 // All state is passed in and returned; functions are side-effect free.
 
 import { parseCommand } from './command-parser.js';
-import { validateWorld } from '../../world/validate-world.js';
+import { validateWorld } from '../world/validate-world.js';
 
 const DEFAULT_MAX_HP = 3;
 

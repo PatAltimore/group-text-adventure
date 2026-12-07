@@ -43,6 +43,8 @@ try {
     const list = await (await get('/api/worlds')).json();
     expect(list.length === 16 && list.every((w) => w.id && w.name), 'bad world list');
     expect((await (await get('/api/health')).json()).status === 'ok', 'unhealthy');
+    expect((await (await get('/api/worlds/alcatraz-ghosts')).json()).rooms, 'no world definition');
+    expect((await get('/api/worlds/nope')).status === 404, 'unknown world not 404');
   });
 
   const host = await connect();

@@ -37,6 +37,14 @@ export default {
 
     if (url.pathname === '/api/worlds') return Response.json(worldList);
 
+    // A full world definition, for the world editor's presets.
+    const world = url.pathname.match(/^\/api\/worlds\/([A-Za-z0-9_-]+)$/);
+    if (world) {
+      return Object.hasOwn(worlds, world[1])
+        ? Response.json(worlds[world[1]])
+        : new Response('Unknown world', { status: 404 });
+    }
+
     if (url.pathname === '/api/health') {
       return Response.json({ status: 'ok', worlds: worldList.length, time: new Date().toISOString() });
     }

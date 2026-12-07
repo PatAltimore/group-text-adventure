@@ -1,5 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
-import { parseCommand } from '../api/src/command-parser.js';
+import { parseCommand } from '../worker/command-parser.js';
 
 describe('Command Parser', () => {
 

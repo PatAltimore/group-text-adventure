@@ -1,5 +1,5 @@
 // room.js — Game room logic, independent of any hosting platform.
-// One room serves one game. Ported from api/src/functions/gameHub.js.
+// One room serves one game. It uses the pure functions in game-engine.js.
 
 import {
   loadWorld,
@@ -12,7 +12,7 @@ import {
   findGhostByPlayerId,
   reconnectPlayer,
   respawnPlayer,
-} from '../api/src/game-engine.js';
+} from './game-engine.js';
 
 /**
  * Create the logic for one game room.
