@@ -46,4 +46,4 @@ jobs:
       - name: Smoke test the live site
         run: npm run e2e
         env:
-          BASE: group-text-adventure.snoopy-the-author-push.workers.dev
+          BASE: group-text-adventure.pataltimore.workers.dev

@@ -4,7 +4,7 @@
 
 Gather 1–20 players, explore a shared world, solve puzzles, and collaborate to find the ultimate treasure. Using voice commands (or text), navigate dungeons, manage inventory, and communicate with teammates in real time via WebSocket.
 
-🎮 **[Play the Live Demo](https://group-text-adventure.snoopy-the-author-push.workers.dev)** — Try it now!
+🎮 **[Play the Live Demo](https://group-text-adventure.pataltimore.workers.dev)** — Try it now!
 
 ---
 
@@ -29,7 +29,7 @@ Gather 1–20 players, explore a shared world, solve puzzles, and collaborate to
 - **Share Link & QR Code** — Share button copies the join URL instantly. QR Code button displays a scannable QR code for easy mobile joining. QR code always visible on host screen.
 - **Host New Game Button** — Easily start a fresh game from the game header without navigating away.
 - **Improved Help Command** — Help text now features clear sections and enhanced readability for easier command discovery.
-- **World Editor** — Create and edit custom worlds visually with the built-in editor. Visit `<game-url>/editor.html` (for example, https://group-text-adventure.snoopy-the-author-push.workers.dev/editor.html) to design your own worlds interactively.
+- **World Editor** — Create and edit custom worlds visually with the built-in editor. Visit `<game-url>/editor.html` (for example, https://group-text-adventure.pataltimore.workers.dev/editor.html) to design your own worlds interactively.
 
 ---
 
